@@ -41,7 +41,14 @@ public class OptimizeProposition: NSObject, Codable, @unchecked Sendable {
             _offers = items
             return items
         }
-        set { stateLock.lock(); defer { stateLock.unlock() }; _offers = newValue }
+        set {
+            stateLock.lock(); defer { stateLock.unlock() }
+            // Link each new offer back to this proposition, as the getter does, so displayed() and tapped() still send tracking events.
+            for offer in newValue {
+                offer.proposition = self
+            }
+            _offers = newValue
+        }
     }
 
     /// Decision scope string
