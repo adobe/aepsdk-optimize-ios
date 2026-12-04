@@ -15,6 +15,35 @@ import XCTest
 
 extension OptimizePropositionTests {
 
+    func testSetOffers_linksOffersToProposition() throws {
+        guard
+            let propositionData = PropositionsTestData.PROPOSITION_VALID.data(using: .utf8),
+            let proposition = try? JSONDecoder().decode(OptimizeProposition.self, from: propositionData),
+            let otherProposition = try? JSONDecoder().decode(OptimizeProposition.self, from: propositionData)
+        else {
+            XCTFail("Propositions should be valid.")
+            return
+        }
+
+        // Offers read from another proposition are linked to that proposition.
+        let newOffers = otherProposition.offers
+        XCTAssertFalse(newOffers.isEmpty)
+        XCTAssertTrue(newOffers[0].proposition === otherProposition)
+
+        // Setting them on this proposition links them back to it, so tracking uses this proposition.
+        proposition.offers = newOffers
+        XCTAssertEqual(newOffers.count, proposition.offers.count)
+        for offer in proposition.offers {
+            XCTAssertTrue(offer.proposition === proposition)
+        }
+
+        // Display and tap interaction XDM can now be generated for the reassigned offers.
+        let displayXdm = proposition.offers[0].generateDisplayInteractionXdm()
+        XCTAssertNotNil(displayXdm)
+        XCTAssertEqual("decisioning.propositionDisplay", displayXdm?["eventType"] as? String)
+        XCTAssertNotNil(proposition.offers[0].generateTapInteractionXdm())
+    }
+
     func testGenerateReferenceXdm_validProposition() throws {
         guard
             let propositionData = PropositionsTestData.PROPOSITION_VALID.data(using: .utf8),

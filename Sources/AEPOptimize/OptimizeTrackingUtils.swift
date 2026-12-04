@@ -115,8 +115,8 @@ enum OptimizeTrackingUtils {
                             "id": offer.id,
                             "type": offer.type.rawValue,
                             "content": offer.content,
-                            "language": offer.language,
-                            "characteristics": offer.characteristics
+                            "language": offer.language as Any,
+                            "characteristics": offer.characteristics as Any
                         ]
                     ]
                 }

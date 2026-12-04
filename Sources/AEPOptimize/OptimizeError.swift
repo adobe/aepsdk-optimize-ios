@@ -17,14 +17,21 @@ import Foundation
 
 /// AEPOptimizeError class used to create AEPOptimizeError from error details received from Experience Edge.
 @objc(AEPOptimizeError)
-public class AEPOptimizeError: NSObject, Error, Codable {
+public class AEPOptimizeError: NSObject, Error, Codable, @unchecked Sendable {
+    // Errors are handed to completion handlers on the SDK queue. The only mutable property is aepError, which is guarded by stateLock so the unchecked Sendable conformance holds.
+    private let stateLock = NSLock()
+    private var _aepError = AEPError.unexpected
+
     typealias HTTPResponseCodes = OptimizeConstants.HTTPResponseCodes
     public let type: String?
     public let status: Int?
     public let title: String?
     public let detail: String?
     public let report: [String: Any]?
-    public var aepError = AEPError.unexpected
+    public var aepError: AEPError {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return _aepError }
+        set { stateLock.lock(); defer { stateLock.unlock() }; _aepError = newValue }
+    }
 
     private let serverErrors = [
         HTTPResponseCodes.tooManyRequests.rawValue,
@@ -44,20 +51,20 @@ public class AEPOptimizeError: NSObject, Error, Codable {
         self.detail = detail
         self.report = report
         if let aepError {
-            self.aepError = aepError
+            _aepError = aepError
         } else {
             // map edge error response to AEPError on the basis of status (if received)
             guard let status else {
                 return
             }
             if status == HTTPResponseCodes.clientTimeout.rawValue {
-                self.aepError = .callbackTimeout
+                _aepError = .callbackTimeout
             } else if serverErrors.contains(status) {
-                self.aepError = .serverError
+                _aepError = .serverError
             } else if networkError.contains(status) {
-                self.aepError = .networkError
+                _aepError = .networkError
             } else if (400 ... 499).contains(status) {
-                self.aepError = .invalidRequest
+                _aepError = .invalidRequest
             }
         }
     }
