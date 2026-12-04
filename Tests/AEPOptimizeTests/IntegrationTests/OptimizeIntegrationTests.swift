@@ -16,6 +16,7 @@ import AEPEdge
 import AEPIdentity
 import AEPEdgeIdentity
 import AEPOptimize
+import AEPTestUtils
 
 import XCTest
 
