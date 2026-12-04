@@ -10,12 +10,14 @@
  governing permissions and limitations under the License.
  */
 
-import AEPCore
+// AEPCore types such as Event are not Sendable yet, so their Sendable diagnostics are treated as warnings until AEPCore adopts Sendable.
+@preconcurrency import AEPCore
 import AEPServices
 import Foundation
 
 @objc(AEPMobileOptimize)
-public class Optimize: NSObject, Extension {
+public class Optimize: NSObject, Extension, @unchecked Sendable {
+    // All mutable state is read and written on the serial queue below or through thread safe containers, so the unchecked Sendable conformance holds.
     // MARK: Extension
 
     public let name = OptimizeConstants.EXTENSION_NAME
@@ -278,15 +280,15 @@ public class Optimize: NSObject, Extension {
             self.eventsQueue.add(edgeEvent)
 
             // Dispatch Edge event with synchronized timeout
-            MobileCore.dispatch(event: edgeEvent, timeout: finalTimeout) { responseEvent in
-                self.queue.async { [weak self] in
+            MobileCore.dispatch(event: edgeEvent, timeout: finalTimeout) { [weak self] responseEvent in
+                self?.queue.async { [weak self] in
                     guard let self = self else { return }
                     guard
                         let responseEvent = responseEvent,
                         let requestEventId = responseEvent.requestEventId
                     else {
                         // response event failed or timed out, remove this event's ID from the requested event IDs dictionary, dispatch an error response event and kick-off queue.
-                        self.updateRequestEventIdsInProgress.removeValue(forKey: edgeEvent.id.uuidString)
+                        _ = self.updateRequestEventIdsInProgress.removeValue(forKey: edgeEvent.id.uuidString)
                         self.propositionsInProgress.removeAll()
                         let timeoutError = AEPOptimizeError.createAEPOptimizeTimeoutError()
                         self.dispatch(event: event.createErrorResponseEvent(timeoutError))
@@ -359,7 +361,7 @@ public class Optimize: NSObject, Extension {
             self.updateCachedPropositions(for: requestedScopes)
 
             // remove completed event's ID from the request event IDs dictionary.
-            self.updateRequestEventIdsInProgress.removeValue(forKey: requestCompletedForEventId)
+            _ = self.updateRequestEventIdsInProgress.removeValue(forKey: requestCompletedForEventId)
         }
     }
 
@@ -375,7 +377,7 @@ public class Optimize: NSObject, Extension {
         let returnedScopes = Array(propositionsInProgress.keys) as [DecisionScope]
         let scopesToRemove = requestedScopes.minus(returnedScopes)
         for scope in scopesToRemove {
-            cachedPropositions.removeValue(forKey: scope)
+            _ = cachedPropositions.removeValue(forKey: scope)
         }
     }
 
