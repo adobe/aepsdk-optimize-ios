@@ -13,6 +13,7 @@ governing permissions and limitations under the License.
     
 @testable import AEPCore
 @testable import AEPOptimize
+import AEPTestUtils
 import XCTest
 
 extension OptimizePublicAPITests {

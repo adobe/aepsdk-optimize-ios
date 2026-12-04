@@ -22,7 +22,7 @@ workflows:
       - test-ios-integration:
           requires:
             - validate-code
-      - test-spm-podspec-archive:
+      - build-xcframework-spm-sample-apps:
           requires:
             - validate-code
       - build-swift6:
@@ -33,31 +33,11 @@ workflows:
             - validate-code
 
 commands:
-  install_dependencies:
+  # CircleCI's `checkout` injects a global git rule that rewrites https://github.com -> SSH.
+  # On this resource class SSH egress is blocked, so HTTPS clones of GitHub packages fail.
+  # Remove that rewrite (so HTTPS is used as-is) and force any SSH GitHub URLs back to HTTPS.
+  force_https_github:
     steps:
-      # restore pods related caches
-      - restore_cache:
-          name: Restore Gemfile Cache
-          keys:
-            - 1-gems-{{ checksum "Gemfile.lock" }}
-
-      # make sure we're on the right version of cocoapods
-      - run:
-          name: Verify Cocoapods Version
-          command: |
-            bundle config set path 'vendor/bundle'
-            bundle check || bundle install
-
-      # save cocoapods version gem data
-      - save_cache:
-          name: Save Gemfile Cache
-          key: 1-gems-{{ checksum "Gemfile.lock" }}
-          paths:
-            - vendor/bundle
-
-      # CircleCI's `checkout` injects a global git rule that rewrites https://github.com -> SSH.
-      # On this resource class SSH egress is blocked, so HTTPS clones of GitHub packages fail.
-      # Remove that rewrite (so HTTPS is used as-is) and force any SSH GitHub URLs back to HTTPS.
       - run:
           name: Force git to use HTTPS for GitHub
           command: |
@@ -68,15 +48,6 @@ commands:
             done || true
             git config --global url."https://github.com/".insteadOf "git@github.com:"
             git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
-
-      # install CocoaPods - using default CocoaPods version, not the bundle
-      - run:
-          name: Repo Update & Install CocoaPods
-          command: make ci-pod-install
-
-      - run:
-          name: Install xcodegen
-          command: brew install xcodegen
 
   prestart_ios_simulator:
     steps:
@@ -142,17 +113,23 @@ jobs:
     steps:
       - checkout
 
-      - install_dependencies
+      - run:
+          name: Install SwiftLint
+          command: brew list swiftlint || brew install swiftlint
 
       - run:
           name: Lint Source Code
           command: make lint
 
       - run:
+          name: Test setup guard
+          command: make check-test-setup
+
+      - run:
           name: Install SwiftFormat
           command: make install-swiftformat
 
-      - run: 
+      - run:
           name: Check Source Code Formatting
           command: make check-format
 
@@ -164,13 +141,13 @@ jobs:
     steps:
       - checkout
 
-      - install_dependencies
+      - force_https_github
 
       - prestart_ios_simulator
 
       - run:
           name: Run Unit Tests
-          command: make unit-test
+          command: make unit-test-ios
 
       - parse_and_upload_coverage:
           path: build/UnitTests.xcresult
@@ -184,13 +161,13 @@ jobs:
     steps:
       - checkout
 
-      - install_dependencies
+      - force_https_github
 
       - prestart_ios_simulator
 
       - run:
           name: Run Functional Tests
-          command: make functional-test
+          command: make functional-test-ios
 
       - parse_and_upload_coverage:
           path: build/FunctionalTests.xcresult
@@ -204,44 +181,35 @@ jobs:
     steps:
       - checkout
 
-      - install_dependencies
+      - force_https_github
 
       - prestart_ios_simulator
 
       - run:
           name: Run Integration Tests
-          command: make integration-test
+          command: make integration-test-ios
 
-  test-spm-podspec-archive:
+  build-xcframework-spm-sample-apps:
     resource_class: m4pro.medium
     macos:
       xcode: 27.0.0 # Specify the Xcode version to use
-    
+
     steps:
       - checkout
-      - install_dependencies
-      
-      # verify XCFramework archive builds
+
+      - force_https_github
+
       - run:
           name: Build XCFramework
-          command: |
-            if [ "${CIRCLE_BRANCH}" == "main" ] || [ "${CIRCLE_BRANCH}" == "staging" ]; then
-              make ci-archive
-            fi
-      # verify podspec is valid
-      # - run:
-      #     name: Test Podspec
-      #     command: |
-      #       if [ "${CIRCLE_BRANCH}" == "main" ]; then
-      #         make test-podspec
-      #       fi
-      # verify SPM works
+          command: make archive
+
       - run:
-          name: Test SPM 
-          command: |
-            if [ "${CIRCLE_BRANCH}" == "main" ] || [ "${CIRCLE_BRANCH}" == "staging" ]; then
-              make test-SPM-integration
-            fi
+          name: Test SPM
+          command: make test-SPM-integration
+
+      - run:
+          name: Build sample apps
+          command: make build-sample-apps
 
   build-swift6:
     resource_class: m4pro.medium
@@ -250,7 +218,7 @@ jobs:
 
     steps:
       - checkout
-      - install_dependencies
+      - force_https_github
       - run:
           name: Build AEPOptimize in Swift 6 language mode (dependencies keep their modes)
           command: make build-swift6
@@ -258,6 +226,7 @@ jobs:
           name: Build Swift 6 consumer (plain closures from @MainActor)
           command: make test-swift6-consumer
 
+  # Minimum supported toolchain is Xcode 15.3 / Swift 5.10; 15.4 is the oldest image CircleCI provides.
   build-min-toolchain:
     resource_class: m4pro.medium
     macos:
@@ -265,7 +234,7 @@ jobs:
 
     steps:
       - checkout
-      - install_dependencies
+      - force_https_github
       - run:
           name: Build SDK on minimum supported toolchain (Xcode 15.4 / Swift 5.10)
           command: make build-min-toolchain
