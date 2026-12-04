@@ -1,6 +1,6 @@
 # Adobe Experience Platform Optimize Mobile SDK
 
-[![Cocoapods](https://img.shields.io/github/v/release/adobe/aepsdk-optimize-ios?color=orange&label=CocoaPods&logo=apple&logoColor=white&sort=semver)](https://cocoapods.org/pods/AEPOptimize)[![SPM](https://img.shields.io/github/v/release/adobe/aepsdk-optimize-ios?color=orange&label=SPM&logo=apple&logoColor=white&sort=semver)](https://github.com/adobe/aepsdk-optimize-ios/releases)[![CircleCI](https://img.shields.io/circleci/project/github/adobe/aepsdk-optimize-ios/main.svg?logo=circleci&label=Build)](https://circleci.com/gh/adobe/workflows/aepsdk-optimize-ios)[![Code Coverage](https://img.shields.io/codecov/c/github/adobe/aepsdk-optimize-ios/main.svg?logo=codecov&label=Coverage)](https://codecov.io/gh/adobe/aepsdk-optimize-ios/branch/main)
+[![SPM](https://img.shields.io/github/v/release/adobe/aepsdk-optimize-ios?color=orange&label=SPM&logo=apple&logoColor=white&sort=semver)](https://github.com/adobe/aepsdk-optimize-ios/releases)[![CircleCI](https://img.shields.io/circleci/project/github/adobe/aepsdk-optimize-ios/main.svg?logo=circleci&label=Build)](https://circleci.com/gh/adobe/workflows/aepsdk-optimize-ios)[![Code Coverage](https://img.shields.io/codecov/c/github/adobe/aepsdk-optimize-ios/main.svg?logo=codecov&label=Coverage)](https://codecov.io/gh/adobe/aepsdk-optimize-ios/branch/main)
 
 ## About this project
 
@@ -13,27 +13,7 @@ The AEPOptimize Mobile SDK provides APIs to enable real-time personalization wor
 
 ## Installation
 
-These are currently the supported installation options:
-
-### [CocoaPods](https://guides.cocoapods.org/using/using-cocoapods.html)
-
-```ruby
-# Podfile
-use_frameworks!
-
-# for app development, include all the following pods
-target 'YOUR_TARGET_NAME' do
-      pod 'AEPCore'
-      pod 'AEPEdge'
-      pod 'AEPOptimize'
-end
-```
-
-Replace `YOUR_TARGET_NAME` and then, in the `Podfile` directory, type:
-
-```ruby
-$ pod install
-```
+AEPOptimize is distributed through Swift Package Manager and as an XCFramework.
 
 ### [Swift Package Manager](https://github.com/apple/swift-package-manager)
 
@@ -71,33 +51,41 @@ This generates the xcframework under the `build` folder. Drag and drop the `.xcf
 
 ## Development
 
-To install pod dependencies after you clone or download this project, run the following Makefile target from the root directory:
+The project uses Swift Package Manager only. AEPOptimize supports iOS only.
+
+| Path | Purpose |
+| --- | --- |
+| `Package.swift` | The shipped `AEPOptimize` library |
+| `TestApps/AEPOptimizeSPMTests/AEPOptimizeSPMTests.xcodeproj` | Unit, functional and integration tests. Uses this checkout as a local package and resolves AEPCore, AEPEdge and AEPEdgeIdentity by URL |
+| `TestApps/AEPOptimizeTestApps.xcodeproj` | Sample apps (`AEPOptimizeDemoSwiftUI` with its share extension `AEPOptimizeDemoAppExtension`, `AEPOptimizeDemoObjC`) |
+| `AEPOptimize.xcodeproj` | Framework target used only to build the release XCFramework |
+
+To try local changes of another AEP package, drag its folder into the open project in Xcode (local package override). Do not commit that change.
+
+#### Open the projects
 
 ~~~
-make pod-install
+make open-tests   # test project
+make open-app     # sample apps
+make open         # framework project (downloads the core XCFrameworks into .deps first)
 ~~~
 
-To fetch latest versions of the dependencies, run the following Makefile target from the project root directory:
+#### Command line integration
 
-~~~
-make pod-update
-~~~
+| Command | What it does |
+| --- | --- |
+| `make test` | Unit, functional and integration tests on iOS |
+| `make unit-test-ios`, `make functional-test-ios`, `make integration-test-ios` | One test suite |
+| `make build-sample-apps` | Builds every sample app |
+| `make archive` | Builds `AEPOptimize.xcframework` against the released core XCFrameworks (`make setup-deps`) |
+| `make test-SPM-integration` | Builds a package that depends on this checkout |
+| `make build-swift6`, `make test-swift6-consumer` | Swift 6 language mode build and Swift 6 consumer |
+| `make build-min-toolchain` | Builds the package with the active toolchain (CI runs it on Xcode 15.4) |
+| `make check-test-setup` | Checks that tests stay out of `Package.swift` and the framework project matches it |
+| `make lint` | Runs SwiftLint (`brew install swiftlint`) |
 
-#### Open the project Xcode workspace
-
-To open the project workspace in Xcode, click on `AEPOptimize.xcworkspace` or run the following Makefile target from the project root directory:
-
-~~~
-make open
-~~~
-
-#### Run tests
-
-To execute the tests, run the following Makefile target from the project root directory:
-
-~~~
-make test
-~~~
+### Kept until aepsdk-commons is fixed
+The GitHub `build-and-test.yml` workflow calls the shared [aepsdk-commons](https://github.com/adobe/aepsdk-commons) workflows, which still run CocoaPods steps in their released versions. Until those steps become optional, this repository keeps a stub `Gemfile` (for `bundle install`) and the no-op `make ci-pod-install` and `make test-podspec` targets. CocoaPods is not used anywhere else.
 
 ## Documentation
 
